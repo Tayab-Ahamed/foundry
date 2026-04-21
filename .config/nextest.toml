@@ -1,0 +1,31 @@
+[test-groups]
+
+[profile.default]
+retries = { backoff = "exponential", count = 2, delay = "5s", jitter = true }
+slow-timeout = { period = "30s", terminate-after = 3 }
+# Exclude flaky tests from regular CI runs - they run in nightly test-flaky workflow
+default-filter = "not test(/flaky_/)"
+
+[[profile.default.overrides]]
+filter = "test(/ext_integration/)"
+slow-timeout = { period = "5m", terminate-after = 4 }
+
+# Do not re-run so that `cargo cheats` is ran locally.
+[[profile.default.overrides]]
+filter = "package(foundry-cheatcodes-spec)"
+retries = 0
+
+# Profile for running flaky tests (used by nightly CI and for local debugging)
+# Run with: cargo nextest run --profile flaky
+[profile.flaky]
+default-filter = "test(/flaky_/)"
+# Serialize flaky tests (test-threads=1) to prevent port/fork-state collisions
+# between tests that all spawn local Anvil nodes or share RPC endpoints.
+test-threads = 1
+# Exponential backoff with jitter, capped at 30s per retry.
+# count=5 gives up to ~2 min total retry time per test (2+4+8+16+30s).
+retries = { backoff = "exponential", count = 5, delay = "2s", jitter = true, max-delay = "30s" }
+# Kill tests that are stuck for 120s (3 consecutive slow periods).
+slow-timeout = { period = "120s", terminate-after = 3 }
+# Run ALL flaky tests even if some fail — gives complete picture per nightly run.
+fail-fast = false
